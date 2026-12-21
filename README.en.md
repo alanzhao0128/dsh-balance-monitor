@@ -4,7 +4,7 @@ English | [简体中文](README.md)
 
 DeepSeek balance and spend windows, right in the dsh sidebar footer.
 
-A minimal [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (dsh) plugin that shows the current session's channel balance/usage in the sidebar footer, styled with the stock design tokens. The **DeepSeek official channel** shows balance plus today / 7-day / 30-day spend windows (official usage data when a platform token is set); the **Volcano Ark channel** shows Agent Plan quota bars (5h / weekly / monthly); the **Command Code channel** shows 5h / weekly / monthly usage windows (GOAT / Pro / Max plans); the **Google AI Pro channel** (Antigravity reversed through CLIProxyAPI) shows the Gemini 5h / weekly remaining quota.
+A minimal [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (dsh) plugin that shows the current session's channel balance/usage in the sidebar footer, styled with the stock design tokens. The **DeepSeek official channel** shows balance plus today / 7-day / 30-day spend windows (official usage data when a platform token is set); the **Volcano Ark channel** shows Agent Plan quota bars (5h / weekly / monthly); the **Command Code channel** shows 5h / weekly / monthly usage windows (GOAT / Pro / Max plans); the **Google AI Pro channel** (Antigravity reversed through CLIProxyAPI) shows the Gemini 5h / weekly remaining quota; the **Vercel AI Gateway channel** shows Token Pass monthly and 5-hour used percentages.
 
 <p align="center">
   <img src="docs/preview/balance-wide.png" alt="dsh-balance-monitor in the sidebar footer" width="280">
@@ -18,11 +18,12 @@ A minimal [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (d
 | Live balance | Queries `GET https://api.deepseek.com/user/balance` through the host half, using the `DEEPSEEK_API_KEY` from `$DSH_HOME/.credentials.yaml` (env var wins) |
 | Today / 7d / 30d spend (official) | With `DEEPSEEK_PLATFORM_TOKEN` set, the host queries the official usage API `platform.deepseek.com/api/v0/usage/cost` (the same data the platform console shows) and sums per-day windows: 7d = today minus 6 days, 30d = today minus 29 days (both inclusive). Accurate no matter where else the API key is used |
 | Balance-delta fallback | Without the platform token (or when the official API fails), today falls back to a balance-drop ledger (only accumulating drops; refills never inflate or wash out spend); 7d/30d show `—` |
-| Channel awareness | The card follows the current session's model provider: the DeepSeek official channel shows balance/spend; the Volcano Ark channel shows Agent Plan bars; the Command Code channel shows usage windows; the Google AI Pro channel (`cliproxy`) shows 5h / weekly remaining quota; other channels show a "channel not supported" placeholder; no session renders nothing |
+| Channel awareness | The card follows the current session's model provider: the DeepSeek official channel shows balance/spend; the Volcano Ark channel shows Agent Plan bars; the Command Code channel shows usage windows; the Google AI Pro channel (`cliproxy`) shows 5h / weekly remaining quota; the Vercel AI Gateway channel (`vercel-ai-gateway`) shows Token Pass quota; other channels show a "channel not supported" placeholder; no session renders nothing |
 | Volcano Ark Agent Plan | With AK/SK configured, calls the `GetAFPUsage` control-plane API (SigV4 signed) and shows 5h / weekly / monthly quota bars, colored by usage (green → amber → red) |
 | Command Code usage | With `COMMANDCODE_API_KEY` configured, calls `api.commandcode.ai/alpha/billing/credits` etc. and shows 5h / weekly / monthly used % with reset countdowns |
 | Google AI Pro quota | With the CPA base URL and Basic auth configured, reads the static quota snapshot your server publishes at `GET /v0/google/quota` and shows the Gemini 5h / weekly remaining (rendered as used %) plus reset countdowns; the snapshot is produced by a probe on your server that only calls Google when "a session happened + the cooldown is over" (1 h cooldown after both success and failure). The CPA management key is no longer needed since 0.9.0. **The server side is yours to build — see [the setup guide](#setting-up-the-google-ai-pro-cliproxyapi-channel)** |
 | Claude Pro official quota | With CPA management URL configured, reads the official OAuth usage snapshot (`/v0/claude/quota`) probed by CPA timer scripts, showing 5h session and 7-day weekly utilized % and official reset countdowns |
+| Vercel Token Pass quota | Reuses the DSH-managed `VERCEL_AI_GATEWAY_API_KEY` against `GET https://ai-gateway.vercel.sh/v1/credits` and shows Token Pass monthly used %, 5-hour window used % and reset countdowns. `granted` is an allowance unit (models carry multipliers), so the main number is a percentage. With `token_pass: null` it falls back to the ordinary AI Gateway credit balance. The allowance is shared per team |
 | Placement | Registered on the official `sidebar.footer.action` slot — above Settings, no patch hacks |
 | Collapsed rail | Shrinks to a 36px circle with a compact balance and a tooltip |
 | Resilience | 60s polling + re-poll on tab visibility; on upstream failure the last known numbers stay visible (dimmed as stale) instead of an error flash |
@@ -75,6 +76,7 @@ The settings panel's **「渠道凭证 / Channel credentials」 group** shows wh
 | Volcano Ark | `ARK_SECRET_ACCESS_KEY` | **writable** password box |
 | Volcano Ark | region | read-only, auto-follows the DSH model config (parsed from the huoshan provider's `baseURL`, e.g. `cn-beijing`) |
 | Command Code | `COMMANDCODE_API_KEY` | read-only (referenced by DSH model config), shows ✅/⚠️ status |
+| Vercel AI Gateway | `VERCEL_AI_GATEWAY_API_KEY` | read-only (referenced by DSH model config), shows ✅/⚠️ status |
 | Google AI Pro | `CPA_BASIC_AUTH` | **writable** password field, `user:pass` — the Basic auth of the nginx in front of CPA |
 
 Writable boxes save through the official `ctx.credentials.set()` into `$DSH_HOME/.credentials.yaml` (`refs:` section, locked + atomic write); the plugin never writes the file itself.
@@ -95,9 +97,12 @@ Credentials live in `$DSH_HOME/.credentials.yaml` (write them from the Web UI Mo
 | `ARK_ACCESS_KEY_ID` | Volcano Ark channel | Volcengine access key for the control-plane API (Agent Plan quota) |
 | `ARK_SECRET_ACCESS_KEY` | Volcano Ark channel | Volcengine secret access key |
 | `COMMANDCODE_API_KEY` | Command Code channel | Command Code API key (`user_...`) for the 5h / weekly / monthly usage query |
+| `VERCEL_AI_GATEWAY_API_KEY` | vercel-ai-gateway channel | Vercel AI Gateway API key, shared with the DSH model config, for the Token Pass quota query |
 | `CPA_BASIC_AUTH` | Google AI Pro channel | Basic auth of the nginx in front of CPA, formatted `user:pass` |
 
 > Get Ark AK/SK: sign in at [console.volcengine.com](https://console.volcengine.com) → Access Control → API Access Keys → create a key. Note: AK/SK are IAM account-level credentials that can operate all resources — keep them private.
+
+> Vercel Token Pass `granted` / `remaining` are allowance units (5 on the $5 tier), not list-price dollars: models carry 5×–20× multipliers, so the card follows Vercel's dashboard and shows used %. When `window` is `null` (Token Pass Plus, or no 5-hour window has started) the 5-hour row is hidden. See the [Token Pass docs](https://vercel.com/docs/ai-gateway/token-pass).
 
 ## Setting up the Google AI Pro (CLIProxyAPI) channel
 
@@ -255,8 +260,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -u user:pass https://cpa.example.com/v0
 
 One combined plugin row (`dsh.bundle` patch + `dsh.client` roster declaration):
 
-- **Host half** (`lib/index.js`) — registers six RPC endpoints as exact Fetch routes on the shared `/api` channel via `connection.fetch.register` (inheriting the official trust fence and browser authentication): `balance/snapshot` (DeepSeek balance + official usage windows + fallback ledger), `ark-quota/snapshot` (Volcano Ark Agent Plan quota, signed with AK/SK SigV4 against `GetAFPUsage`, cached for 40s — strictly below the browser's 60s poll so every poll triggers a fresh upstream fetch), `cmdcode-quota/snapshot` (Command Code usage, Bearer `api.commandcode.ai/alpha/billing/credits` etc., cached for 40s), `cpa-quota/snapshot` (Google AI Pro quota, read from the static snapshot published on CPA at `/v0/google/quota`), `credential-status/snapshot` (credential status + region), and `session-provider/snapshot` (resolves the channel provider for a given session). Cache and timeout durations come from the settings panel (`network.*`); credentials are read through the official `ctx.credentials` service.
-- **Browser half** (`lib/client.js`) — a zero-dependency classic-script bundle registering a `sidebar.footer.action` entry. It tracks the current session's provider via `sessions.list` subscription plus a light 1s poll of the `/session-provider` RPC (passing the active `sessionId`; the host resolves the channel from that session's `modelSelection` projection, so the card follows cross-session switches too since 0.7.1), then dispatches through the channel registry: `deepseek-official` renders the balance card (60s polling, re-poll on tab visibility); `huoshan` renders the Ark quota bars; `commandcode` renders the usage windows; unregistered channels render the unsupported placeholder; no session renders nothing. The `llm/adapters-updated` remote event triggers an immediate re-check. It also registers a `settings.section` page (Balance Monitor) reading/writing the `dsh-balance-monitor` namespace; the `credential-status` endpoint (credential status + region) decides which refs are read-only via `ctx.llm`/`ctx.settings`.
+- **Host half** (`lib/index.js`) — registers eight RPC endpoints as exact Fetch routes on the shared `/api` channel via `connection.fetch.register` (inheriting the official trust fence and browser authentication): `balance/snapshot` (DeepSeek balance + official usage windows + fallback ledger), `ark-quota/snapshot` (Volcano Ark Agent Plan quota, signed with AK/SK SigV4 against `GetAFPUsage`, cached for 40s — strictly below the browser's 60s poll so every poll triggers a fresh upstream fetch), `cmdcode-quota/snapshot` (Command Code usage, Bearer `api.commandcode.ai/alpha/billing/credits` etc., cached for 40s), `cpa-quota/snapshot` (Google AI Pro quota, read from the static snapshot published on CPA at `/v0/google/quota`), `claude-quota/snapshot` (Claude Pro quota, read from CPA's `/v0/claude/quota`), `vercel-quota/snapshot` (Vercel Token Pass quota, Bearer `https://ai-gateway.vercel.sh/v1/credits`, cached for 40s), `credential-status/snapshot` (credential status + region), and `session-provider/snapshot` (resolves the channel provider for a given session). Cache and timeout durations come from the settings panel (`network.*`); credentials are read through the official `ctx.credentials` service.
+- **Browser half** (`lib/client.js`) — a zero-dependency classic-script bundle registering a `sidebar.footer.action` entry. It tracks the current session's provider via `sessions.list` subscription plus a light 1s poll of the `/session-provider` RPC (passing the active `sessionId`; the host resolves the channel from that session's `modelSelection` projection, so the card follows cross-session switches too since 0.7.1), then dispatches through the channel registry: `deepseek-official` renders the balance card (60s polling, re-poll on tab visibility); `huoshan` renders the Ark quota bars; `commandcode` renders the usage windows; `vercel-ai-gateway` renders the Token Pass quota card; unregistered channels render the unsupported placeholder; no session renders nothing. The `llm/adapters-updated` remote event triggers an immediate re-check. It also registers a `settings.section` page (Balance Monitor) reading/writing the `dsh-balance-monitor` namespace; the `credential-status` endpoint (credential status + region) decides which refs are read-only via `ctx.llm`/`ctx.settings`.
 
 State file (`$DSH_HOME/storages/balance-monitor.json`):
 
@@ -280,7 +285,7 @@ State file (`$DSH_HOME/storages/balance-monitor.json`):
 
 - The API key, platform token, and Ark AK/SK never leave the host: the browser half only ever sees balance/spend/quota numbers over the RPC channel, never the credentials.
 - The channel is served under the `loopback` trust authority.
-- No telemetry, no network beyond the official balance, usage, and Ark quota endpoints.
+- No telemetry; network requests only go to the official channel APIs (DeepSeek, Volcano Ark, Command Code, CPA, Vercel AI Gateway).
 
 ## Layout
 
@@ -289,8 +294,9 @@ dsh-balance-monitor/
 ├── package.json        # dsh.bundle (patch) + dsh.client (browser roster)
 ├── cordis.patch.yml    # inserts the one combined plugin row
 ├── examples/google-quota/   # reference Google AI Pro quota probe (script + systemd + nginx snippet + offline test; repository only, not published to npm)
+├── test/                      # offline Vercel quota parser + card render regression tests (npm test)
 └── lib/
-    ├── index.js        # host half: five /api RPC endpoints (balance / Ark / Command Code / credentials / session channel) + settings wiring
+    ├── index.js        # host half: eight /api RPC endpoints (balance / Ark / Command Code / Google / Claude / Vercel / credentials / session channel) + settings wiring
     ├── config.js       # settings schema + defaults (mirrored by the panel)
     ├── signature.js    # Volcengine OpenAPI SigV4 signing (AK/SK)
     └── client.js       # browser half: sidebar footer card + settings page (hand-written, no build)
@@ -298,7 +304,7 @@ dsh-balance-monitor/
 
 ## Development
 
-No toolchain required. Edit `lib/*.js` directly; the bundle format mirrors what the official `tsdown` preset emits (`window.__ModuleLoader__.load({ id, factory })`).
+No toolchain required. Edit `lib/*.js` directly; the bundle format mirrors what the official `tsdown` preset emits (`window.__ModuleLoader__.load({ id, factory })`). Run the offline Vercel quota parser tests with `npm test`.
 
 ## License
 

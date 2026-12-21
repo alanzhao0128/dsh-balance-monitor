@@ -5,7 +5,7 @@
 
 DeepSeek 余额与花费窗口，直接显示在 dsh 侧边栏底部。
 
-一个极简的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (dsh) 插件：在侧边栏底部（设置上方）显示当前会话渠道的余额/用量。**DeepSeek 官方渠道**显示余额与今日/7日/30日花费窗口（支持官方用量数据）；**火山方舟渠道**显示 Agent Plan 套餐额度（5小时/周/月进度条）；**Command Code 渠道**显示 5h/周/月 用量窗口（GOAT/Pro/Max 等套餐）；**Google AI Pro 渠道**（Antigravity 经 CLIProxyAPI 反代）显示 Gemini 的 5 小时/周剩余额度。样式完全使用官方设计令牌，克制内敛。
+一个极简的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (dsh) 插件：在侧边栏底部（设置上方）显示当前会话渠道的余额/用量。**DeepSeek 官方渠道**显示余额与今日/7日/30日花费窗口（支持官方用量数据）；**火山方舟渠道**显示 Agent Plan 套餐额度（5小时/周/月进度条）；**Command Code 渠道**显示 5h/周/月 用量窗口（GOAT/Pro/Max 等套餐）；**Google AI Pro 渠道**（Antigravity 经 CLIProxyAPI 反代）显示 Gemini 的 5 小时/周剩余额度；**Vercel AI Gateway 渠道**显示 Token Pass 的月度额度与 5 小时窗口使用百分比。样式完全使用官方设计令牌，克制内敛。
 
 <p align="center">
   <img src="docs/preview/balance-wide.png" alt="侧边栏底部余额卡片" width="280">
@@ -18,11 +18,12 @@ DeepSeek 余额与花费窗口，直接显示在 dsh 侧边栏底部。
 | 实时余额 | 服务端调用 `GET https://api.deepseek.com/user/balance`，使用 `$DSH_HOME/.credentials.yaml` 中的 `DEEPSEEK_API_KEY`（环境变量优先） |
 | 今日/7日/30日花费（官方） | 配置 `DEEPSEEK_PLATFORM_TOKEN` 后，服务端调用官方用量接口 `platform.deepseek.com/api/v0/usage/cost`（与平台用量页同一份数据），按日期窗口累加。7日 = 今天往前 6 天，30日 = 今天往前 29 天（均含今天）。不受「在其他环境使用 API」影响 |
 | 余额差值回退 | 无平台 token 或官方接口失败时，今日花费回退为余额差值账本（只累计余额下降，充值不冲账）；7日/30日显示 `—` |
-| 渠道感知 | 卡片跟随当前会话的模型渠道（provider）自动显隐：DeepSeek 官方显示余额/花费；火山方舟显示 Agent Plan 进度条；Command Code 显示用量窗口；Google AI Pro（`cliproxy`）显示 5h/周 剩余额度；其他渠道显示「暂不支持」占位；无会话不显示 |
+| 渠道感知 | 卡片跟随当前会话的模型渠道（provider）自动显隐：DeepSeek 官方显示余额/花费；火山方舟显示 Agent Plan 进度条；Command Code 显示用量窗口；Google AI Pro（`cliproxy`）显示 5h/周 剩余额度；Vercel AI Gateway（`vercel-ai-gateway`）显示 Token Pass 额度；其他渠道显示「暂不支持」占位；无会话不显示 |
 | 火山方舟 Agent Plan | 配置 AK/SK 后，调用 `GetAFPUsage` 控制面 API（SigV4 签名），显示 5小时/周/月 三档套餐额度进度条，颜色随用量变化（绿→黄→红） |
 | Command Code 用量 | 配置 `COMMANDCODE_API_KEY` 后，调用 `api.commandcode.ai/alpha/billing/credits` 等接口，显示 5h/周/月 三窗口已用百分比与重置倒计时 |
 | Google AI Pro 额度 | 配置 CPA 地址 + Basic 认证后，读取服务器上发布的静态额度快照 `GET /v0/google/quota`，显示 Gemini 的 5h 与每周剩余（显示为已用 %）及重置倒计时；快照由服务器上的探针在「有会话 + 冷静期已过」时才向 Google 探测（成功/失败后均冷静 1 小时）。0.9.0 起不再需要 CPA 管理密钥。**服务端需自行搭建，见[搭建指南](#google-ai-procliproxy渠道搭建)** |
 | Claude Pro 官方额度 | 配置 CPA 管理地址后，读取 CPA 上定时任务探测的官方 OAuth 用量快照（`/v0/claude/quota`），按 5h 会话与 7 日周度窗口显示已用百分比、官方重置时间倒计时 |
+| Vercel Token Pass 额度 | 复用 DSH 模型配置的 `VERCEL_AI_GATEWAY_API_KEY`，调用 `GET https://ai-gateway.vercel.sh/v1/credits`，显示 Token Pass 月度已用 %、5 小时窗口已用 % 与重置倒计时。`granted` 是套餐额度单位（不同模型有倍率），所以主数字用百分比；`token_pass: null` 时回退显示普通 AI Gateway 余额。额度按 API Key 所属 team 共享 |
 | 位置 | 注册在官方 `sidebar.footer.action` 槽位 —— 设置上方，零 hack |
 | 折叠态 | 收起后变为 36px 圆形，显示紧凑余额 + tooltip |
 | 健壮性 | 60s 轮询 + 切回标签页时刷新；上游失败时保留上次数据（变淡标记 stale），不闪错误 |
@@ -75,6 +76,7 @@ dsh plugin --profile web add @alanzhao/dsh-balance-monitor
 | 火山方舟 | `ARK_SECRET_ACCESS_KEY` | **可写**密码框 |
 | 火山方舟 | 区域 | 只读，自动跟随 DSH 模型配置（从 huoshan provider 的 `baseURL` 解析，如 `cn-beijing`） |
 | Command Code | `COMMANDCODE_API_KEY` | 只读（DSH 模型配置已引用），显示 ✅/⚠️ 状态 |
+| Vercel AI Gateway | `VERCEL_AI_GATEWAY_API_KEY` | 只读（DSH 模型配置已引用），显示 ✅/⚠️ 状态 |
 | Google AI Pro | `CPA_BASIC_AUTH` | **可写**密码框，格式 `user:pass` —— CPA 服务器上 nginx 的 Basic 认证 |
 
 可写框保存时走官方 `ctx.credentials.set()` 写入 `$DSH_HOME/.credentials.yaml`（`refs:` 段，带锁 + 原子写），插件自身不写文件。
@@ -95,9 +97,12 @@ dsh plugin --profile web add @alanzhao/dsh-balance-monitor
 | `ARK_ACCESS_KEY_ID` | 火山方舟渠道时需要 | 火山方舟控制面 API 签名（AK/SK），查询 Agent Plan 套餐额度 |
 | `ARK_SECRET_ACCESS_KEY` | 火山方舟渠道时需要 | 同上，Secret Access Key |
 | `COMMANDCODE_API_KEY` | Command Code 渠道时需要 | Command Code API key（`user_...`），查询 5h/周/月 用量 |
+| `VERCEL_AI_GATEWAY_API_KEY` | vercel-ai-gateway 渠道时需要 | Vercel AI Gateway API key，与 DSH 模型配置共用，查询 Token Pass 额度 |
 | `CPA_BASIC_AUTH` | Google AI Pro 渠道时需要 | CPA 前置 nginx 的 Basic 认证，格式 `user:pass` |
 
 > 火山方舟 AK/SK 获取：登录 [console.volcengine.com](https://console.volcengine.com) → 访问控制 → API 访问密钥 → 新建密钥。注意：AK/SK 是 IAM 账号级凭证，能操作所有资源，请妥善保管。
+
+> Vercel Token Pass 的 `granted` / `remaining` 是套餐额度（`$5` 档为 5），不是按模型标价计的美元：不同模型有 5×–20× 的倍率，所以卡片按官方控制台口径显示已用 %。`window` 为 `null`（Token Pass Plus 或尚未开始 5 小时窗口）时不显示 5 小时行。参考 [Token Pass 文档](https://vercel.com/docs/ai-gateway/token-pass)。
 
 ## Google AI Pro（CLIProxyAPI）渠道搭建
 
@@ -254,8 +259,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -u user:pass https://cpa.example.com/v0
 
 一个插件行同时承担两种角色（`dsh.bundle` patch + `dsh.client` 浏览器注册表声明）：
 
-- **服务端半**（`lib/index.js`）—— 通过 `connection.fetch.register` 在共享 `/api` 通道上注册 6 个 RPC 端点（继承官方信任围栏与浏览器认证）：`balance/snapshot`（DeepSeek 余额+官方用量窗口）、`ark-quota/snapshot`（火山方舟 Agent Plan 额度，每次调用签 AK/SK SigV4 调 `GetAFPUsage`，缓存 40s——严格小于浏览器端 60s 轮询，保证每次轮询都触发上游刷新）、`cmdcode-quota/snapshot`（Command Code 用量，Bearer 调 `api.commandcode.ai/alpha/billing/credits` 等，缓存 40s）、`cpa-quota/snapshot`（Google AI Pro 配额，读 CPA 上发布的静态快照 `/v0/google/quota`）、`credential-status/snapshot`（凭证状态与区域）、`session-provider/snapshot`（按会话解析渠道 provider）。缓存与超时时长来自设置面板（`network.*`）。凭证统一走官方 `ctx.credentials` 服务读取。
-- **浏览器半**（`lib/client.js`）—— 零依赖 classic-script bundle，注册 `sidebar.footer.action` 条目。通过 `sessions.list` 订阅 + 1s 轻量轮询 `/session-provider` RPC（携带当前 `sessionId`，host 端按该会话的 `modelSelection` 投影解析渠道；0.7.1 起跨会话切换也会跟随）感知当前会话的 provider，再按渠道注册表分发：`deepseek-official` 渲染余额卡片（每 60s 轮询一次余额，标签页重新可见时立即刷新）；未注册渠道渲染「暂不支持」占位；无会话则不渲染。渠道目录变化（`llm/adapters-updated` 事件）会立即触发重新判定。同时注册 `settings.section` 设置页（余额监控），读写 `dsh-balance-monitor` 命名空间；`credential-status` 端点（凭证状态 + 区域解析，host 端从 `ctx.llm`/`ctx.settings` 判定哪些凭证被 DSH 模型配置引用）。
+- **服务端半**（`lib/index.js`）—— 通过 `connection.fetch.register` 在共享 `/api` 通道上注册 8 个 RPC 端点（继承官方信任围栏与浏览器认证）：`balance/snapshot`（DeepSeek 余额+官方用量窗口）、`ark-quota/snapshot`（火山方舟 Agent Plan 额度，每次调用签 AK/SK SigV4 调 `GetAFPUsage`，缓存 40s——严格小于浏览器端 60s 轮询，保证每次轮询都触发上游刷新）、`cmdcode-quota/snapshot`（Command Code 用量，Bearer 调 `api.commandcode.ai/alpha/billing/credits` 等，缓存 40s）、`cpa-quota/snapshot`（Google AI Pro 配额，读 CPA 上发布的静态快照 `/v0/google/quota`）、`claude-quota/snapshot`（Claude Pro 配额，读 CPA 上的 `/v0/claude/quota`）、`vercel-quota/snapshot`（Vercel Token Pass 额度，Bearer 调 `https://ai-gateway.vercel.sh/v1/credits`，缓存 40s）、`credential-status/snapshot`（凭证状态与区域）、`session-provider/snapshot`（按会话解析渠道 provider）。缓存与超时时长来自设置面板（`network.*`）。凭证统一走官方 `ctx.credentials` 服务读取。
+- **浏览器半**（`lib/client.js`）—— 零依赖 classic-script bundle，注册 `sidebar.footer.action` 条目。通过 `sessions.list` 订阅 + 1s 轻量轮询 `/session-provider` RPC（携带当前 `sessionId`，host 端按该会话的 `modelSelection` 投影解析渠道；0.7.1 起跨会话切换也会跟随）感知当前会话的 provider，再按渠道注册表分发：`deepseek-official` 渲染余额卡片（每 60s 轮询一次余额，标签页重新可见时立即刷新）；`vercel-ai-gateway` 渲染 Token Pass 额度卡片；未注册渠道渲染「暂不支持」占位；无会话则不渲染。渠道目录变化（`llm/adapters-updated` 事件）会立即触发重新判定。同时注册 `settings.section` 设置页（余额监控），读写 `dsh-balance-monitor` 命名空间；`credential-status` 端点（凭证状态 + 区域解析，host 端从 `ctx.llm`/`ctx.settings` 判定哪些凭证被 DSH 模型配置引用）。
 
 状态文件（`$DSH_HOME/storages/balance-monitor.json`）：
 
@@ -279,7 +284,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -u user:pass https://cpa.example.com/v0
 
 - API key 与平台 token 永不离开服务端：浏览器半只能通过 RPC 通道看到余额/花费数字，接触不到凭证。
 - 通道走 `loopback` 信任策略。
-- 无遥测，网络请求仅官方余额接口与官方用量接口。
+- 无遥测，网络请求仅发往各渠道官方接口（DeepSeek、火山方舟、Command Code、CPA、Vercel AI Gateway）。
 
 ## 目录结构
 
@@ -288,8 +293,9 @@ dsh-balance-monitor/
 ├── package.json        # dsh.bundle (patch) + dsh.client (浏览器注册表)
 ├── cordis.patch.yml    # 插入这一个组合插件行
 ├── examples/google-quota/   # Google AI Pro 额度探针参考实现（脚本 + systemd + nginx 片段 + 离线测试；仅在仓库内，不随 npm 包发布）
+├── test/                      # Vercel 额度解析 + 卡片渲染回归测试（npm test）
 └── lib/
-    ├── index.js        # 服务端半：6 个 /api RPC 端点（余额/方舟/Command Code/Google AI Pro/凭证状态/会话渠道）+ settings 接入
+    ├── index.js        # 服务端半：8 个 /api RPC 端点（余额/方舟/Command Code/Google/Claude/Vercel/凭证状态/会话渠道）+ settings 接入
     ├── config.js       # 设置 schema + 默认值（与设置面板字段一一对应）
     ├── signature.js    # 火山方舟 SigV4 签名
     └── client.js       # 浏览器半：侧边栏卡片 + 设置页（手写，无构建）
@@ -297,7 +303,7 @@ dsh-balance-monitor/
 
 ## 开发
 
-无需工具链。直接改 `lib/*.js`；bundle 格式与官方 `tsdown` 预设产物一致（`window.__ModuleLoader__.load({ id, factory })`）。
+无需工具链。直接改 `lib/*.js`；bundle 格式与官方 `tsdown` 预设产物一致（`window.__ModuleLoader__.load({ id, factory })`）。`npm test` 跑 Vercel 额度解析的离线测试。
 
 ## License
 

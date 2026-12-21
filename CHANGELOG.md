@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] — 2026-12-21
+
+### Added
+
+- **Vercel AI Gateway（`vercel-ai-gateway`）Token Pass 额度卡片**：
+  - Host 新增 `/vercel-quota/snapshot` RPC，复用 DSH 模型配置的 `VERCEL_AI_GATEWAY_API_KEY`，Bearer 调 `GET https://ai-gateway.vercel.sh/v1/credits`；
+  - 显示 Token Pass 月度已用百分比 `(granted - remaining) / granted`、5 小时窗口已用百分比 `used / limit` 及各自重置倒计时；沿用 40s 缓存 + 失败时 stale 回退；
+  - `token_pass: null` 回退为普通 AI Gateway 余额；`remaining: null` 显示 `—`（不当 0）；`window: null` 隐藏 5 小时行；`granted` 缺失时回退为剩余金额；
+  - 设置页「渠道凭证」新增 Vercel AI Gateway 只读凭证状态。
+- `npm test`：Vercel 额度解析离线测试（8 项）+ 卡片首帧/各分支渲染回归测试（4 项）。
+
+### Changed
+
+- 版本 `0.9.0` → `0.10.0`；中英 README 补充 Vercel 说明并修正 RPC 端点数量（8 个）。
+
 ## [0.9.0] — 2026-11-09
 
 ### Changed (BREAKING)
