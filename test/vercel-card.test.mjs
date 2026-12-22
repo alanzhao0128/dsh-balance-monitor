@@ -72,6 +72,7 @@ test('VercelPlanCard: a live snapshot renders monthly + 5-hour rows', () => {
   assert.match(tree, /vercel\.period\.monthly/)
   assert.match(tree, /vercel\.period\.5h/)
   assert.match(tree, /vercel\.credits/)
+  assert.ok(tree.indexOf('vercel.period.5h') < tree.indexOf('vercel.period.monthly'), '5-hour row must come before monthly')
   assert.doesNotThrow(() => render({ ...live, tokenPass: null }))
 })
 
