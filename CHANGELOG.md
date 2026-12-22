@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.2] — 2026-12-22
+
+### Added
+
+- `CHANNELS` 增加 `vercel-via-cpa` → `vercel-plan`：DSH 经 CPA 中转 Vercel 时仍显示 Vercel Token Pass 卡片（额度仍直连 `GET /v1/credits`）。
+
 ## [0.10.1] — 2026-12-22
 
 ### Changed

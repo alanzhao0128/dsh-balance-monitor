@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "Channel-aware balance/quota card for DeepSeek Harness: DeepSeek balance & spend, Volcano Ark, Command Code, Google/Claude Pro and Vercel Token Pass.",
   "keywords": [
     "dsh",

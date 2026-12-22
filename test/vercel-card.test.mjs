@@ -11,7 +11,7 @@ const marker = 'exports.apply = apply;'
 assert.ok(source.includes(marker), 'client bundle exports line moved')
 const instrumented = source.replace(
   marker,
-  'exports.__test = { VercelPlanCard };\n    ' + marker,
+  'exports.__test = { VercelPlanCard, CHANNELS };\n    ' + marker,
 )
 
 function loadCard() {
@@ -42,12 +42,20 @@ function loadCard() {
     throw new Error(`unexpected require: ${id}`)
   })
   const Card = mod.__test.VercelPlanCard
-  return (state, errorCode = null, wide = true) => {
+  const render = (state, errorCode = null, wide = true) => {
     hookValues = [state, errorCode]
     hookIndex = 0
     return Card({ wide, t: (key) => key, refreshVercel: async () => ({ ok: true }), pollMs: 60000, warn: 50, danger: 70 })
   }
+  render.CHANNELS = mod.__test.CHANNELS
+  return render
 }
+
+test('CHANNELS: a CPA-routed Vercel session keeps the Vercel Token Pass card', () => {
+  const render = loadCard()
+  // Cross-realm object (vm sandbox) → compare the field, not prototype identity.
+  assert.equal(render.CHANNELS['vercel-via-cpa'].type, 'vercel-plan')
+})
 
 test('VercelPlanCard: the initial state=null wide frame does not throw', () => {
   const render = loadCard()

@@ -18,7 +18,7 @@ DeepSeek 余额与花费窗口，直接显示在 dsh 侧边栏底部。
 | 实时余额 | 服务端调用 `GET https://api.deepseek.com/user/balance`，使用 `$DSH_HOME/.credentials.yaml` 中的 `DEEPSEEK_API_KEY`（环境变量优先） |
 | 今日/7日/30日花费（官方） | 配置 `DEEPSEEK_PLATFORM_TOKEN` 后，服务端调用官方用量接口 `platform.deepseek.com/api/v0/usage/cost`（与平台用量页同一份数据），按日期窗口累加。7日 = 今天往前 6 天，30日 = 今天往前 29 天（均含今天）。不受「在其他环境使用 API」影响 |
 | 余额差值回退 | 无平台 token 或官方接口失败时，今日花费回退为余额差值账本（只累计余额下降，充值不冲账）；7日/30日显示 `—` |
-| 渠道感知 | 卡片跟随当前会话的模型渠道（provider）自动显隐：DeepSeek 官方显示余额/花费；火山方舟显示 Agent Plan 进度条；Command Code 显示用量窗口；Google AI Pro（`cliproxy`）显示 5h/周 剩余额度；Vercel AI Gateway（`vercel-ai-gateway`）显示 Token Pass 额度；其他渠道显示「暂不支持」占位；无会话不显示 |
+| 渠道感知 | 卡片跟随当前会话的模型渠道（provider）自动显隐：DeepSeek 官方显示余额/花费；火山方舟显示 Agent Plan 进度条；Command Code 显示用量窗口；Google AI Pro（`cliproxy`）显示 5h/周 剩余额度；Vercel AI Gateway（`vercel-ai-gateway`，含经 CPA 中转的 `vercel-via-cpa`）显示 Token Pass 额度；其他渠道显示「暂不支持」占位；无会话不显示 |
 | 火山方舟 Agent Plan | 配置 AK/SK 后，调用 `GetAFPUsage` 控制面 API（SigV4 签名），显示 5小时/周/月 三档套餐额度进度条，颜色随用量变化（绿→黄→红） |
 | Command Code 用量 | 配置 `COMMANDCODE_API_KEY` 后，调用 `api.commandcode.ai/alpha/billing/credits` 等接口，显示 5h/周/月 三窗口已用百分比与重置倒计时 |
 | Google AI Pro 额度 | 配置 CPA 地址 + Basic 认证后，读取服务器上发布的静态额度快照 `GET /v0/google/quota`，显示 Gemini 的 5h 与每周剩余（显示为已用 %）及重置倒计时；快照由服务器上的探针在「有会话 + 冷静期已过」时才向 Google 探测（成功/失败后均冷静 1 小时）。0.9.0 起不再需要 CPA 管理密钥。**服务端需自行搭建，见[搭建指南](#google-ai-procliproxy渠道搭建)** |
